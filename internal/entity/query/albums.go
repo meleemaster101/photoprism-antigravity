@@ -117,12 +117,18 @@ func AlbumCoverByUID(uid string, excludePrivate bool) (file entity.File, err err
 		if photos, _, err := searchPhotos(f); err != nil {
 			return file, err
 		} else if len(photos) > 0 {
+			var lastErr error
 			for _, photo := range photos {
-				if err := Db().Where("photo_uid = ? AND file_primary = TRUE", photo.PhotoUID).First(&file).Error; err != nil {
-					return file, err
-				} else {
+				err = Db().Where("photo_uid = ? AND file_primary = TRUE", photo.PhotoUID).First(&file).Error
+				if err == nil {
 					return file, nil
+				} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+					return file, err
 				}
+				lastErr = err
+			}
+			if lastErr != nil {
+				return file, lastErr
 			}
 		}
 

@@ -32,7 +32,7 @@ func (w *Convert) writeMissingOrientation(fileName string, orientation int, budg
 	}
 
 	// #nosec G204 -- arguments are the configured ExifTool binary, a bounded number, and a file path.
-	cmd := exec.Command(w.conf.ExifToolBin(), "-overwrite_original", "-n", "-if", "not defined $Orientation", "-Orientation="+strconv.Itoa(orientation), fileName)
+	cmd := exec.Command(w.conf.ExifToolBin(), "-overwrite_original", "-n", "-if", "not defined $Orientation", "-Orientation="+strconv.Itoa(orientation), "--", fileName)
 
 	stderr := proc.NewTail(0)
 	cmd.Stdout = io.Discard

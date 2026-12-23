@@ -55,12 +55,12 @@ func TestTherapeeCmd(t *testing.T) {
 
 func TestExifToolJpgFromRawCmd(t *testing.T) {
 	cmd := ExifToolJpgFromRawCmd("/usr/bin/exiftool", "image.cr2")
-	assert.Equal(t, []string{"/usr/bin/exiftool", "-q", "-q", "-b", "-JpgFromRaw", "image.cr2"}, cmd.Args)
+	assert.Equal(t, []string{"/usr/bin/exiftool", "-q", "-q", "-b", "-JpgFromRaw", "--", "image.cr2"}, cmd.Args)
 }
 
 func TestExifToolPreviewImageCmd(t *testing.T) {
 	cmd := ExifToolPreviewImageCmd("/usr/bin/exiftool", "image.cr2")
-	assert.True(t, strings.HasSuffix(cmd.String(), "-q -q -b -PreviewImage image.cr2"))
+	assert.True(t, strings.HasSuffix(cmd.String(), "-q -q -b -PreviewImage -- image.cr2"))
 }
 
 func TestDarktableOutputAllowed(t *testing.T) {

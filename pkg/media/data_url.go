@@ -1,6 +1,7 @@
 package media
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -38,17 +39,36 @@ var (
 	ImageLimits = func() (maxSide, maxPixels int) { return 0, 0 }
 )
 
+// readBounded reads non-empty data from r, enforcing MaxImageBytes when it is positive.
+func readBounded(r io.Reader) ([]byte, bool) {
+	if r == nil {
+		return nil, false
+	}
+
+	limit := MaxImageBytes
+	reader := r
+	if limit > 0 {
+		reader = io.LimitReader(r, limit+1)
+	}
+
+	data, err := io.ReadAll(reader)
+	if err != nil || len(data) == 0 || (limit > 0 && int64(len(data)) > limit) {
+		return nil, false
+	}
+
+	return data, true
+}
+
 // DataUrl generates a data URL of the binary data from the specified io.Reader.
 func DataUrl(r io.Reader) string {
 	// Read binary data.
-	data, err := io.ReadAll(r)
-
-	if err != nil || len(data) == 0 {
+	data, ok := readBounded(r)
+	if !ok {
 		return ""
 	}
 
 	// Return as string if it already appears to be a data URL.
-	if string(data[0:4]) == "data:" {
+	if bytes.HasPrefix(data, []byte("data:")) {
 		return string(data)
 	}
 
@@ -69,9 +89,8 @@ func DataUrl(r io.Reader) string {
 // DataBase64 generates a base64 encoded string of the binary data from the specified io.Reader.
 func DataBase64(r io.Reader) string {
 	// Read binary data.
-	data, err := io.ReadAll(r)
-
-	if err != nil || len(data) == 0 {
+	data, ok := readBounded(r)
+	if !ok {
 		return ""
 	}
 

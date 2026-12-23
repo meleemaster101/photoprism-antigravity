@@ -424,6 +424,7 @@ func (w *Convert) writeEquirectangularProjection(fileName string) error {
 		"-q", "-overwrite_original",
 		"-XMP-GPano:ProjectionType=equirectangular",
 		"-XMP-GPano:UsePanoramaViewer=true",
+		"--",
 		fileName,
 	)
 	cmd.Env = append(cmd.Env, fmt.Sprintf("HOME=%s", w.conf.CmdCachePath()))

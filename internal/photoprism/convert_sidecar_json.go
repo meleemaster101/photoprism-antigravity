@@ -43,9 +43,9 @@ func (w *Convert) toJson(f *MediaFile, budget *ConvertBudget) (jsonName string, 
 	// Use the "-ee" flag to extract embedded metadata from MPEG-2 Transport Stream and AVCHD video files,
 	// see https://exiftool.org/exiftool_pod.html#ee-NUM--extractEmbedded for details.
 	if f.IsVideo() {
-		args = []string{"-n", "-ee", "-m", "-api", "LargeFileSupport", "-j", f.FileName()}
+		args = []string{"-n", "-ee", "-m", "-api", "LargeFileSupport", "-j", "--", f.FileName()}
 	} else {
-		args = []string{"-n", "-m", "-api", "LargeFileSupport", "-j", f.FileName()}
+		args = []string{"-n", "-m", "-api", "LargeFileSupport", "-j", "--", f.FileName()}
 	}
 
 	// Create ExifTool command with arguments.

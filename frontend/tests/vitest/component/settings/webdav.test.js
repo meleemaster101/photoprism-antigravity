@@ -22,6 +22,7 @@ function mountWebdavDialog({ baseUri = "", userName = "admin", basePath = "", ht
           isHttps: () => https,
           copyText: vi.fn(),
           openUrl: vi.fn(),
+          openExternalUrl: vi.fn(),
         },
         $view: {
           enter: vi.fn(),
@@ -76,5 +77,16 @@ describe("component/settings/webdav", () => {
     expect(wrapper.vm.windowsUrl({ hostname: "[2001:db8::1]", port: "8443" })).toBe("\\\\2001-db8--1.ipv6-literal.net@SSL@8443\\originals\\");
     expect(wrapper.vm.windowsUrl({ hostname: "[2001:db8::1]", port: "" })).toBe("\\\\2001-db8--1.ipv6-literal.net@SSL\\originals\\");
     expect(wrapper.vm.windowsUrl({ hostname: "photos.example.com", port: "" })).toBe("\\\\photos.example.com@SSL\\originals\\");
+  });
+
+  it("opens Windows help docs via openExternalUrl", () => {
+    const wrapper = mountWebdavDialog();
+    const ev = { preventDefault: vi.fn(), stopPropagation: vi.fn() };
+
+    wrapper.vm.windowsHelp(ev);
+
+    expect(wrapper.vm.$util.openExternalUrl).toHaveBeenCalledWith("https://docs.photoprism.app/user-guide/sync/webdav/#connect-to-a-webdav-server");
+    expect(ev.preventDefault).toHaveBeenCalled();
+    expect(ev.stopPropagation).toHaveBeenCalled();
   });
 });

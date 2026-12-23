@@ -155,6 +155,33 @@ func TestDataBase64_Large(t *testing.T) {
 	assert.Equal(t, wantLen, len(b64))
 }
 
+func TestDataUrl_EdgeCasesAndLimit(t *testing.T) {
+	origMax := MaxImageBytes
+	t.Cleanup(func() { MaxImageBytes = origMax })
+
+	t.Run("ShortInputsDoNotPanic", func(t *testing.T) {
+		for _, in := range [][]byte{[]byte("a"), []byte("ab"), []byte("abc")} {
+			s := DataUrl(bytes.NewReader(in))
+			assert.True(t, strings.HasPrefix(s, "data:"), "expected data URL for %q, got %q", in, s)
+			assert.True(t, strings.Contains(s, ";base64,"))
+		}
+	})
+	t.Run("ExistingDataUrlReturnedUnchanged", func(t *testing.T) {
+		existing := "data:image/png;base64,abc"
+		assert.Equal(t, existing, DataUrl(strings.NewReader(existing)))
+	})
+	t.Run("DataUrlExceedsMaxImageBytes", func(t *testing.T) {
+		MaxImageBytes = 8
+		assert.Equal(t, "", DataUrl(bytes.NewReader(bytes.Repeat([]byte("A"), 9))))
+		assert.NotEmpty(t, DataUrl(bytes.NewReader(bytes.Repeat([]byte("A"), 8))))
+	})
+	t.Run("DataBase64ExceedsMaxImageBytes", func(t *testing.T) {
+		MaxImageBytes = 8
+		assert.Equal(t, "", DataBase64(bytes.NewReader(bytes.Repeat([]byte("A"), 9))))
+		assert.NotEmpty(t, DataBase64(bytes.NewReader(bytes.Repeat([]byte("A"), 8))))
+	})
+}
+
 func TestDataUrl_JpegDetection(t *testing.T) {
 	// Minimal JPEG-like header: FF D8 FF E0 'JFIF' ...
 	buf := append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, []byte("JFIF\x00\x01\x02\x00\x00")...)

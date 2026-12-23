@@ -583,6 +583,27 @@ describe("common/util", () => {
       expect($util.mapAnimateDuration({})).toBe(0);
     });
   });
+  describe("openUrl", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    it("opens the URL in a new tab without opener or referrer", () => {
+      const focus = vi.fn();
+      const open = vi.spyOn(window, "open").mockReturnValue({ focus });
+      $util.openUrl("/library/all");
+      expect(open).toHaveBeenCalledWith("/library/all", "_blank", "noopener,noreferrer");
+      expect(focus).toHaveBeenCalled();
+    });
+    it("ignores a blocked popup", () => {
+      vi.spyOn(window, "open").mockReturnValue(null);
+      expect(() => $util.openUrl("/library/all")).not.toThrow();
+    });
+    it("ignores an empty URL", () => {
+      const open = vi.spyOn(window, "open");
+      $util.openUrl("");
+      expect(open).not.toHaveBeenCalled();
+    });
+  });
   describe("openExternalUrl", () => {
     afterEach(() => {
       vi.restoreAllMocks();

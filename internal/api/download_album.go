@@ -125,7 +125,10 @@ func DownloadAlbum(router *gin.RouterGroup) {
 		aliases := newZipAliases()
 
 		for _, file := range files {
-			if file.FileName == "" {
+			if c.Request != nil && c.Request.Context().Err() != nil {
+				c.Abort()
+				return
+			} else if file.FileName == "" {
 				log.Warnf("album: %s cannot be downloaded (empty file name)", clean.Log(file.FileUID))
 				continue
 			} else if file.FileHash == "" {

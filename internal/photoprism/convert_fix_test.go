@@ -52,4 +52,22 @@ func TestConvert_FixJpeg(t *testing.T) {
 
 		_ = os.Remove(outputName)
 	})
+	t.Run("RejectsPatternName", func(t *testing.T) {
+		dir := t.TempDir()
+		name := filepath.Join(dir, "bad%name.jpg")
+		assert.NoError(t, os.WriteFile(name, []byte{0xFF, 0xD8, 0xFF, 0xE0}, fs.ModeFile))
+		mf, err := NewMediaFile(name)
+		assert.NoError(t, err)
+		_, err = convert.FixJpeg(mf, false)
+		assert.ErrorContains(t, err, "unsupported file name for ImageMagick")
+	})
+	t.Run("RejectsMarkupContent", func(t *testing.T) {
+		dir := t.TempDir()
+		name := filepath.Join(dir, "markup.jpg")
+		assert.NoError(t, os.WriteFile(name, []byte("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"), fs.ModeFile))
+		mf, err := NewMediaFile(name)
+		assert.NoError(t, err)
+		_, err = convert.FixJpeg(mf, false)
+		assert.ErrorContains(t, err, "refusing markup content")
+	})
 }

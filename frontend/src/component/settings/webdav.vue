@@ -158,7 +158,7 @@ export default {
       return baseUrl;
     },
     windowsHelp(ev) {
-      this.$util.openUrl("https://docs.photoprism.app/user-guide/sync/webdav/#connect-to-a-webdav-server");
+      this.$util.openExternalUrl("https://docs.photoprism.app/user-guide/sync/webdav/#connect-to-a-webdav-server");
       ev.preventDefault();
       ev.stopPropagation();
     },

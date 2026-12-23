@@ -410,13 +410,13 @@ export default class $util {
     return sanitizeHtml(html, sanitizeHtmlOptions);
   }
 
-  // openUrl opens a URL in a new tab if possible.
+  // openUrl opens a URL in a new tab with noopener/noreferrer safeguards.
   static openUrl(url) {
     if (!url) {
       return;
     }
 
-    const newWindow = window.open(url, "_blank");
+    const newWindow = window.open(url, "_blank", "noopener,noreferrer");
 
     if (newWindow) {
       newWindow.focus();

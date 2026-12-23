@@ -222,7 +222,7 @@ export default {
       this.error = "";
     },
     compare() {
-      this.$util.openUrl(links.compare);
+      this.$util.openExternalUrl(links.compare);
     },
     connect() {
       this.$view.redirect(links.connect + encodeURIComponent(window.location));

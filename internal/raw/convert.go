@@ -70,11 +70,11 @@ func TherapeeCmd(bin, rawName, jpegName, profile string, quality int) *exec.Cmd 
 // ExifToolJpgFromRawCmd builds the ExifTool command that extracts the full-resolution embedded preview to stdout.
 func ExifToolJpgFromRawCmd(bin, rawName string) *exec.Cmd {
 	// #nosec G204 -- arguments are built from validated config and file paths.
-	return exec.Command(bin, "-q", "-q", "-b", "-JpgFromRaw", rawName)
+	return exec.Command(bin, "-q", "-q", "-b", "-JpgFromRaw", "--", rawName)
 }
 
 // ExifToolPreviewImageCmd builds the ExifTool command that extracts the smaller embedded preview to stdout.
 func ExifToolPreviewImageCmd(bin, rawName string) *exec.Cmd {
 	// #nosec G204 -- arguments are built from validated config and file paths.
-	return exec.Command(bin, "-q", "-q", "-b", "-PreviewImage", rawName)
+	return exec.Command(bin, "-q", "-q", "-b", "-PreviewImage", "--", rawName)
 }

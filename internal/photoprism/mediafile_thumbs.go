@@ -249,7 +249,7 @@ func (m *MediaFile) ChangeOrientation(val int) (err error) {
 
 	cnf := Config()
 	// #nosec G204 -- arguments are built from validated config and file paths.
-	cmd := exec.Command(cnf.ExifToolBin(), "-overwrite_original", "-n", "-Orientation="+strconv.Itoa(val), m.FileName())
+	cmd := exec.Command(cnf.ExifToolBin(), "-overwrite_original", "-n", "-Orientation="+strconv.Itoa(val), "--", m.FileName())
 
 	// Fetch command output.
 	stderr := proc.NewTail(0)

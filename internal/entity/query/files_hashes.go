@@ -2,6 +2,7 @@ package query
 
 import (
 	"database/sql"
+	"errors"
 
 	"github.com/photoprism/photoprism/internal/entity"
 )
@@ -25,9 +26,9 @@ func CountFileHashes() (count int) {
 
 // FetchHashMap populates a hash map from the database.
 func FetchHashMap(rows *sql.Rows, result HashMap, hashLen int) (err error) {
-	defer func(rows *sql.Rows) {
-		err = rows.Close()
-	}(rows)
+	defer func() {
+		err = errors.Join(err, rows.Close())
+	}()
 
 	for rows.Next() {
 		var h string
@@ -39,6 +40,10 @@ func FetchHashMap(rows *sql.Rows, result HashMap, hashLen int) (err error) {
 		} else if h != "" {
 			result[h] = true
 		}
+	}
+
+	if err = rows.Err(); err != nil {
+		return err
 	}
 
 	return nil
@@ -71,7 +76,7 @@ func ThumbHashMap() (result HashMap, err error) {
 		if rows, err := UnscopedDb().
 			Table(src.TableName()).
 			Where("thumb IS NOT NULL AND thumb <> ''").
-			Select("thumb").Rows(); err != nil {
+			Select("DISTINCT thumb").Rows(); err != nil {
 			return result, err
 		} else if err := FetchHashMap(rows, result, 40); err != nil {
 			return result, err

@@ -44,6 +44,12 @@ func (w *Convert) FixJpeg(f *MediaFile, force bool) (*MediaFile, error) {
 	// Compose cache filename.
 	cacheName := filepath.Join(cacheDir, fileHash+fs.ExtJpeg)
 
+	if !magickNames(f.FileName(), cacheName) {
+		return nil, fmt.Errorf("convert: unsupported file name for ImageMagick (%s)", logName)
+	} else if markupContent(f.FileName()) {
+		return nil, fmt.Errorf("convert: refusing markup content in %s", logName)
+	}
+
 	mediaFile, err := NewMediaFile(cacheName)
 
 	// Replace existing sidecar if "force" is true.

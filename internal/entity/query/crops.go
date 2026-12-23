@@ -1,6 +1,8 @@
 package query
 
 import (
+	"strings"
+
 	"github.com/photoprism/photoprism/internal/entity"
 )
 
@@ -21,19 +23,24 @@ var ThumbSources = []ThumbSource{
 
 // CropThumbExists reports whether any thumb source holds the exact crop name, including soft-deleted rows.
 func CropThumbExists(name string) bool {
-	if name == "" {
+	if name == "" || len(ThumbSources) == 0 {
 		return false
 	}
 
-	for _, src := range ThumbSources {
-		var found []string
+	parts := make([]string, len(ThumbSources))
+	args := make([]any, len(ThumbSources))
 
-		if err := UnscopedDb().Table(src.TableName()).Where("thumb = ?", name).Limit(1).Pluck("thumb", &found).Error; err != nil {
-			log.Errorf("crop: %s (find name in %s)", err, src.TableName())
-		} else if len(found) > 0 {
-			return true
-		}
+	for i, src := range ThumbSources {
+		parts[i] = "SELECT thumb FROM " + src.TableName() + " WHERE thumb = ?"
+		args[i] = name
 	}
 
-	return false
+	var found []string
+
+	if err := UnscopedDb().Raw(strings.Join(parts, " UNION ALL ")+" LIMIT 1", args...).Scan(&found).Error; err != nil {
+		log.Errorf("crop: %s (find name)", err)
+		return false
+	}
+
+	return len(found) > 0
 }
