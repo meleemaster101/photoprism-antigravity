@@ -1436,9 +1436,7 @@ docker-local-resolute:
 	docker pull photoprism/develop:resolute
 	docker pull ubuntu:resolute
 	scripts/docker/build.sh photoprism ce-resolute /resolute "-t photoprism/photoprism:local"
-docker-local-stonking:
-	docker pull photoprism/develop:stonking
-	docker pull ubuntu:stonking
+docker-local-stonking: docker-local-develop-stonking docker-local-develop-stonking-slim
 	scripts/docker/build.sh photoprism ce-stonking /stonking "-t photoprism/photoprism:local"
 local-develop: docker-local-develop
 docker-local-develop: docker-local-develop-stonking
@@ -1485,6 +1483,9 @@ docker-local-develop-resolute:
 docker-local-develop-stonking:
 	docker pull ubuntu:stonking
 	scripts/docker/build.sh develop stonking /stonking
+docker-local-develop-stonking-slim:
+	docker pull ubuntu:stonking
+	scripts/docker/build.sh develop stonking-slim /stonking-slim
 docker-ddns:
 	docker pull golang:alpine
 	scripts/docker/buildx-multi.sh ddns linux/amd64,linux/arm64 $(BUILD_DATE)
