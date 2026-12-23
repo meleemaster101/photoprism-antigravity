@@ -37,6 +37,12 @@ DOCKER_ENV=${DOCKER_ENV:-prod}
 
 export DOCKER_ENV
 
+# In production images, refuse re-invocation once initial setup has completed so an
+# unprivileged process cannot re-run user creation, chown/chmod, or init targets via sudo.
+if [[ ${DOCKER_ENV} == "prod" ]] && [[ -e ${INIT_LOCK} ]]; then
+  exit 0
+fi
+
 # regular expressions
 re='^[0-9]+$'
 
@@ -133,6 +139,7 @@ if [[ -z ${PHOTOPRISM_INIT} ]]; then
   if [[ ${PHOTOPRISM_DEFAULT_TLS} = "true" ]]; then
     init_target "https"
   fi
+  echo 1 >"${INIT_LOCK}"
   exit
 fi
 

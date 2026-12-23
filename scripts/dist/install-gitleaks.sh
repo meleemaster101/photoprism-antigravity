@@ -125,24 +125,24 @@ trap 'rm -rf "${tmp_dir}"' EXIT
 
 curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --retry-all-errors "${ASSET_URL}" -o "${tmp_dir}/${ASSET_NAME}"
 
-if [[ -n "${CHECKSUM_URL}" ]]; then
-  curl --fail --silent --show-error --location "${CHECKSUM_URL}" -o "${tmp_dir}/checksums.txt"
-  expected=$(awk -v want="${ASSET_NAME}" '$2 == want {print $1; exit}' "${tmp_dir}/checksums.txt")
-  if [[ -z "${expected}" ]]; then
-    echo "Warning: ${ASSET_NAME} not listed in ${CHECKSUM_NAME}; skipping verification." 1>&2
-  else
-    actual=$(sha256sum "${tmp_dir}/${ASSET_NAME}" | awk '{print $1}')
-    if [[ "${expected}" != "${actual}" ]]; then
-      echo "Error: SHA-256 mismatch for ${TOOL} (${ASSET_NAME})." 1>&2
-      echo "  expected: ${expected}" 1>&2
-      echo "  actual:   ${actual}" 1>&2
-      exit 1
-    fi
-    echo "Checksum OK (${actual})."
-  fi
-else
-  echo "Warning: no published checksums file found for ${TAG_NAME}; skipping verification." 1>&2
+if [[ -z "${CHECKSUM_URL}" ]]; then
+  echo "Error: no published checksums file found for ${TAG_NAME}; refusing to install." 1>&2
+  exit 1
 fi
+curl --fail --silent --show-error --location "${CHECKSUM_URL}" -o "${tmp_dir}/checksums.txt"
+expected=$(awk -v want="${ASSET_NAME}" '$2 == want {print $1; exit}' "${tmp_dir}/checksums.txt")
+if [[ ! "${expected}" =~ ^[0-9a-fA-F]{64}$ ]]; then
+  echo "Error: ${ASSET_NAME} has no valid SHA-256 entry in ${CHECKSUM_NAME}; refusing to install." 1>&2
+  exit 1
+fi
+actual=$(sha256sum "${tmp_dir}/${ASSET_NAME}" | awk '{print $1}')
+if [[ "${expected,,}" != "${actual,,}" ]]; then
+  echo "Error: SHA-256 mismatch for ${TOOL} (${ASSET_NAME})." 1>&2
+  echo "  expected: ${expected}" 1>&2
+  echo "  actual:   ${actual}" 1>&2
+  exit 1
+fi
+echo "Checksum OK (${actual})."
 
 tar -xzf "${tmp_dir}/${ASSET_NAME}" -C "${tmp_dir}"
 

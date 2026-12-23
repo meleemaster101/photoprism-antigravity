@@ -105,23 +105,23 @@ trap 'rm -f "${tmp_bin}" "${tmp_sums}"' EXIT
 
 curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --retry-all-errors "${RELEASE_URL}" -o "${tmp_bin}"
 
-if curl --fail --silent --show-error --location "${CHECKSUM_URL}" -o "${tmp_sums}" 2>/dev/null; then
-  expected=$(awk -v want="${ASSET}" '$2 == want || $2 == "*"want {print $1; exit}' "${tmp_sums}")
-  if [[ -z "${expected}" ]]; then
-    echo "Warning: ${ASSET} not listed in SHA256SUMS; skipping verification." 1>&2
-  else
-    actual=$(sha256sum "${tmp_bin}" | awk '{print $1}')
-    if [[ "${expected}" != "${actual}" ]]; then
-      echo "Error: SHA-256 mismatch for ${TOOL} (${ASSET})." 1>&2
-      echo "  expected: ${expected}" 1>&2
-      echo "  actual:   ${actual}" 1>&2
-      exit 1
-    fi
-    echo "Checksum OK (${actual})."
-  fi
-else
-  echo "Warning: no published SHA256SUMS found at ${CHECKSUM_URL}; skipping verification." 1>&2
+if ! curl --fail --silent --show-error --location "${CHECKSUM_URL}" -o "${tmp_sums}" 2>/dev/null; then
+  echo "Error: failed to fetch SHA256SUMS at ${CHECKSUM_URL}; refusing to install." 1>&2
+  exit 1
 fi
+expected=$(awk -v want="${ASSET}" '$2 == want || $2 == "*"want {print $1; exit}' "${tmp_sums}")
+if [[ ! "${expected}" =~ ^[0-9a-fA-F]{64}$ ]]; then
+  echo "Error: ${ASSET} has no valid SHA-256 entry in SHA256SUMS; refusing to install." 1>&2
+  exit 1
+fi
+actual=$(sha256sum "${tmp_bin}" | awk '{print $1}')
+if [[ "${expected,,}" != "${actual,,}" ]]; then
+  echo "Error: SHA-256 mismatch for ${TOOL} (${ASSET})." 1>&2
+  echo "  expected: ${expected}" 1>&2
+  echo "  actual:   ${actual}" 1>&2
+  exit 1
+fi
+echo "Checksum OK (${actual})."
 
 install -m 755 "${tmp_bin}" "${DESTBIN}"
 

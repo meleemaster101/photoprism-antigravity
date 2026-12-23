@@ -23,9 +23,20 @@ then
 else
   echo "Installing NodeJS and NPM from deb.nodesource.com..."
 
-  # Download the signature key to "/etc/apt/keyrings/nodesource.gpg".
+  # Download and verify the NodeSource signing key before installing it.
+  NODESOURCE_FPR="6F71F525282841EEDAF851B42F59B5F99B1BE0B4"
+  KEY_TMPDIR=$(mktemp -d)
+  trap 'rm -rf "${KEY_TMPDIR}"' EXIT
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o "${KEY_TMPDIR}/nodesource.asc"
+  FOUND_FPR=$(gpg --show-keys --with-colons "${KEY_TMPDIR}/nodesource.asc" 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}')
+  if [[ ${FOUND_FPR} != "${NODESOURCE_FPR}" ]]; then
+    echo "Error: NodeSource GPG key fingerprint mismatch (got '${FOUND_FPR}', expected '${NODESOURCE_FPR}')." 1>&2
+    exit 1
+  fi
   sudo mkdir -p /etc/apt/keyrings
-  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
+  gpg --dearmor < "${KEY_TMPDIR}/nodesource.asc" | sudo tee /etc/apt/keyrings/nodesource.gpg >/dev/null
+  rm -rf "${KEY_TMPDIR}"
+  trap - EXIT
 
   # Add the node repository as "/etc/apt/sources.list.d/nodesource.sources" (deb822 format),
   # replacing a one-line "nodesource.list" so that apt does not see the repository twice.

@@ -54,15 +54,15 @@ sudo mkdir -p "$DESTDIR"
 
 case $DESTARCH in
   amd64 | AMD64 | x86_64 | x86-64)
-    URL="https://go.dev/dl/go${GOLANG_VERSION}.linux-amd64.tar.gz"
+    GOARCH="amd64"
     ;;
 
   arm64 | ARM64 | aarch64)
-    URL="https://go.dev/dl/go${GOLANG_VERSION}.linux-arm64.tar.gz"
+    GOARCH="arm64"
     ;;
 
   arm | ARM | aarch | armv7l | armhf)
-    URL="https://go.dev/dl/go${GOLANG_VERSION}.linux-armv6l.tar.gz"
+    GOARCH="armv6l"
     ;;
 
   *)
@@ -71,11 +71,40 @@ case $DESTARCH in
     ;;
 esac
 
+ARCHIVE="go${GOLANG_VERSION}.linux-${GOARCH}.tar.gz"
+URL="https://dl.google.com/go/${ARCHIVE}"
+CHECKSUM_URL="${URL}.sha256"
+
+GO_TMPDIR=$(mktemp -d)
+trap 'rm -rf "${GO_TMPDIR}"' EXIT
+
+echo "Downloading \"${URL}\"..."
+curl -fsSL "${URL}" -o "${GO_TMPDIR}/${ARCHIVE}"
+curl -fsSL "${CHECKSUM_URL}" -o "${GO_TMPDIR}/${ARCHIVE}.sha256"
+
+expected=$(awk '{print $1; exit}' "${GO_TMPDIR}/${ARCHIVE}.sha256")
+if [[ ! ${expected} =~ ^[0-9a-fA-F]{64}$ ]]; then
+  echo "Error: published checksum at ${CHECKSUM_URL} is not a valid SHA-256 digest." 1>&2
+  exit 1
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  actual=$(sha256sum "${GO_TMPDIR}/${ARCHIVE}" | awk '{print $1}')
+else
+  actual=$(shasum -a 256 "${GO_TMPDIR}/${ARCHIVE}" | awk '{print $1}')
+fi
+if [[ ${expected,,} != "${actual,,}" ]]; then
+  echo "Error: SHA-256 mismatch for ${ARCHIVE}." 1>&2
+  echo "  expected: ${expected}" 1>&2
+  echo "  actual:   ${actual}" 1>&2
+  exit 1
+fi
+echo "Checksum OK (${actual})."
+
 # Replace current installation in "$DESTDIR/go":
-echo "Extracting \"${URL}\" to \"${DESTDIR}/go\"..."
+echo "Extracting \"${ARCHIVE}\" to \"${DESTDIR}/go\"..."
 set -eux;
 sudo rm -rf "${DESTDIR}/go"
-curl -fsSL "${URL}" | sudo tar --no-same-owner -xz -C "${DESTDIR}"
+sudo tar --no-same-owner -xz -C "${DESTDIR}" -f "${GO_TMPDIR}/${ARCHIVE}"
 set +x
 echo "Done."
 

@@ -59,6 +59,10 @@ set -eu
 
 S6_OVERLAY_LATEST=$(curl --silent "https://api.github.com/repos/just-containers/s6-overlay/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
 S6_OVERLAY_VERSION=${1:-$S6_OVERLAY_LATEST}
+if [[ -z ${S6_OVERLAY_VERSION} ]]; then
+  echo "Error: could not determine s6-overlay version to install." 1>&2
+  exit 1
+fi
 ARCHIVE_NOARCH="s6-overlay-noarch.tar.xz"
 ARCHIVE_BINARY="s6-overlay-${S6_OVERLAY_ARCH}.tar.xz"
 S6_NOARCH_URL="https://github.com/just-containers/s6-overlay/releases/download/${S6_OVERLAY_VERSION}/${ARCHIVE_NOARCH}"
@@ -82,21 +86,24 @@ S6_TMPDIR=$(mktemp -d)
 trap 'rm -rf "${S6_TMPDIR}"' EXIT
 
 # verify_sha256 checks a file against the SHA-256 published next to the release
-# asset (<url>.sha256), aborting on mismatch. It soft-fails when no checksum is
-# published so pinned older tags without a manifest still install.
+# asset (<url>.sha256), aborting if the checksum is missing, malformed, or mismatched.
 verify_sha256() {
   local url="$1" file="$2" sumfile="$3" expected actual
   if ! curl -fsSL "${url}.sha256" -o "${sumfile}" 2>/dev/null; then
-    echo "Warning: no published checksum at ${url}.sha256; skipping verification." 1>&2
-    return 0
+    echo "Error: failed to fetch checksum at ${url}.sha256; refusing to install." 1>&2
+    exit 1
   fi
-  expected=$(awk '{print $1}' "${sumfile}")
+  expected=$(awk '{print $1; exit}' "${sumfile}")
+  if [[ ! ${expected} =~ ^[0-9a-fA-F]{64}$ ]]; then
+    echo "Error: published checksum at ${url}.sha256 is not a valid SHA-256 digest." 1>&2
+    exit 1
+  fi
   if command -v sha256sum >/dev/null 2>&1; then
     actual=$(sha256sum "${file}" | awk '{print $1}')
   else
     actual=$(shasum -a 256 "${file}" | awk '{print $1}')
   fi
-  if [[ ${expected} != "${actual}" ]]; then
+  if [[ ${expected,,} != "${actual,,}" ]]; then
     echo "Error: SHA-256 mismatch for $(basename "${file}")." 1>&2
     echo "  expected: ${expected}" 1>&2
     echo "  actual:   ${actual}" 1>&2

@@ -34,6 +34,9 @@ echo "Creating a default HTTPS/TLS certificate."
 mkdir -p "${CERTS_PATH}" "${KEY_PATH}"
 groupadd -f -r -g 116 ssl-cert 1>&2
 
+# Restrict newly created private keys from being briefly world-readable.
+umask 077
+
 # Generate issuer (CA) certificate.
 echo "Generating self-signed issuer (CA) certificate..."
 
@@ -54,6 +57,9 @@ openssl x509 -req -in "$CERTS_PATH/photoprism.csr" -CA "$CERTS_PATH/photoprism.i
 -out "$CERTS_PATH/photoprism.crt" -days 3650 -sha256 -extfile "$CONF_PATH/ext.conf"
 
 openssl pkcs12 -export -in "$CERTS_PATH/photoprism.crt" -inkey "$KEY_PATH/photoprism.key" -out "$KEY_PATH/photoprism.pfx" -passin pass: -passout pass:
+
+# Keep public certificates and CSR world-readable while private keys stay restricted.
+chmod 0644 "$CERTS_PATH/photoprism.issuer.pem" "$CERTS_PATH/photoprism.issuer.crt" "$CERTS_PATH/photoprism.crt" "$CERTS_PATH/photoprism.csr"
 
 # Change key permissions.
 echo "Updating permissions of keys in '$KEY_PATH'..."

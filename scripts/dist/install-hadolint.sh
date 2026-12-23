@@ -103,20 +103,24 @@ trap 'rm -f "${tmp_bin}" "${tmp_bin}.sha256"' EXIT
 
 curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --retry-all-errors "${RELEASE_URL}" -o "${tmp_bin}"
 
-# Verify the SHA-256 checksum when the upstream releases publish one.
-if curl --fail --silent --show-error --location "${CHECKSUM_URL}" -o "${tmp_bin}.sha256" 2>/dev/null; then
-  expected=$(awk '{print $1}' "${tmp_bin}.sha256")
-  actual=$(sha256sum "${tmp_bin}" | awk '{print $1}')
-  if [[ "${expected}" != "${actual}" ]]; then
-    echo "Error: SHA-256 mismatch for ${TOOL} (${ASSET})." 1>&2
-    echo "  expected: ${expected}" 1>&2
-    echo "  actual:   ${actual}" 1>&2
-    exit 1
-  fi
-  echo "Checksum OK (${actual})."
-else
-  echo "Warning: no published checksum found at ${CHECKSUM_URL}; skipping verification." 1>&2
+# Verify the SHA-256 checksum before installing.
+if ! curl --fail --silent --show-error --location "${CHECKSUM_URL}" -o "${tmp_bin}.sha256" 2>/dev/null; then
+  echo "Error: failed to fetch checksum at ${CHECKSUM_URL}; refusing to install." 1>&2
+  exit 1
 fi
+expected=$(awk '{print $1; exit}' "${tmp_bin}.sha256")
+if [[ ! "${expected}" =~ ^[0-9a-fA-F]{64}$ ]]; then
+  echo "Error: published checksum at ${CHECKSUM_URL} is not a valid SHA-256 digest." 1>&2
+  exit 1
+fi
+actual=$(sha256sum "${tmp_bin}" | awk '{print $1}')
+if [[ "${expected,,}" != "${actual,,}" ]]; then
+  echo "Error: SHA-256 mismatch for ${TOOL} (${ASSET})." 1>&2
+  echo "  expected: ${expected}" 1>&2
+  echo "  actual:   ${actual}" 1>&2
+  exit 1
+fi
+echo "Checksum OK (${actual})."
 
 install -m 755 "${tmp_bin}" "${DESTBIN}"
 

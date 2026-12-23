@@ -92,7 +92,7 @@ RUN printf 'DOCKER_ENV=prod\nDOCKER_IMG=ce\n' > /scripts/.env && chmod 0444 /scr
 # Update pre-installed packages.
 RUN apt-get update && \
     apt-get -qq dist-upgrade && \
-    yt-dlp -U && \
+    /scripts/install-yt-dlp.sh --no-deno && \
     cp /scripts/convert/policy.xml /etc/ImageMagick-7/policy.xml && \
     /scripts/cleanup.sh
 

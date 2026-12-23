@@ -94,22 +94,20 @@ cleanup() {
 
 trap cleanup EXIT
 
-# verify_artifact checks a staged download against its published SHA-256 checksum.
-#
-# Artifacts are served with a ".sha256" companion where one has been published; a checksum that
-# exists must match, and one that is served but malformed is refused rather than ignored.
+# verify_artifact checks a staged download against its published SHA-256 checksum,
+# refusing the artifact if the checksum is missing, malformed, or mismatched.
 verify_artifact() {
   local file="$1" url="$2" sums="$1.sha256" expected actual
 
   if ! curl -fsSL "${url}.sha256" -o "${sums}" 2> /dev/null; then
-    echo "⚠️ No published checksum for \"${url}\"; installing unverified."
-    return 0
+    echo "❌ Failed to fetch checksum for \"${url}\"; refusing to install unverified artifact." 1>&2
+    return 1
   fi
 
   expected=$(awk '{print $1; exit}' "${sums}")
 
   if [[ ! ${expected} =~ ^[0-9a-fA-F]{64}$ ]]; then
-    echo "❌ Published checksum for \"${url}\" is not a SHA-256 digest."
+    echo "❌ Published checksum for \"${url}\" is not a SHA-256 digest." 1>&2
     return 1
   fi
 
@@ -119,8 +117,8 @@ verify_artifact() {
     actual=$(shasum -a 256 "${file}" | awk '{print $1}')
   fi
 
-  if [[ ${expected} != "${actual}" ]]; then
-    echo "❌ Checksum mismatch for \"${url}\"."
+  if [[ ${expected,,} != "${actual,,}" ]]; then
+    echo "❌ Checksum mismatch for \"${url}\"." 1>&2
     return 1
   fi
 
