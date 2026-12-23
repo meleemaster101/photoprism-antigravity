@@ -175,4 +175,4 @@ require (
 	gorm.io/gorm v1.31.2
 )
 
-go 1.27
+go 1.27.5

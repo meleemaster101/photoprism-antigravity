@@ -2,7 +2,11 @@
   "name": "photoprism",
   "private": true,
   "overrides": {
-    "serialize-javascript": "^7.1.2"
+    "serialize-javascript": "^7.1.2",
+    "glob": "^15.0.10",
+    "editorconfig": {
+      "minimatch": "^11.0.22"
+    }
   },
   "workspaces": [
     "frontend"
