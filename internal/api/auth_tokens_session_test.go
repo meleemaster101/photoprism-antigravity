@@ -54,6 +54,18 @@ func withPreviewSessionRequired(t *testing.T) *config.Config {
 	return conf
 }
 
+// setPreviewRules replaces the grants on photos and files for the test.
+func setPreviewRules(t *testing.T, roles acl.Roles) {
+	t.Helper()
+
+	for _, resource := range previewThumbResources {
+		prev, ok := acl.Rules[resource]
+		require.True(t, ok)
+		acl.Rules[resource] = roles
+		t.Cleanup(func() { acl.Rules[resource] = prev })
+	}
+}
+
 // newPreviewSessionApp returns a router with the preview endpoints and the session endpoints.
 func newPreviewSessionApp(t *testing.T) *gin.Engine {
 	t.Helper()
@@ -277,6 +289,62 @@ func TestInvalidPreviewToken_SessionRequired(t *testing.T) {
 	})
 }
 
+// TestInvalidPreviewToken_SessionRequiredWithCdn checks previews with the configured options rather than
+// package variables, with a CDN and public caching enabled and the session cookie option disabled.
+func TestInvalidPreviewToken_SessionRequiredWithCdn(t *testing.T) {
+	conf := withPreviewAuth(t)
+	setTestSessionCookie(t, conf, false)
+
+	prev := *conf.Options()
+	t.Cleanup(func() {
+		o := conf.Options()
+		o.PreviewAccess, o.CdnUrl, o.CdnVideo, o.HttpCachePublic = prev.PreviewAccess, prev.CdnUrl, prev.CdnVideo, prev.HttpCachePublic
+		conf.Propagate()
+	})
+
+	conf.Options().PreviewAccess = config.PreviewAccessSession
+	conf.Options().CdnUrl = "https://cdn.example.com/"
+	conf.Options().CdnVideo = true
+	conf.Options().HttpCachePublic = true
+	conf.Propagate()
+
+	app := newPreviewSessionApp(t)
+	createPreviewSessionOriginals(t)
+
+	// The sign-in sets the session cookie, which previewSignInWith requires.
+	alice := previewSignInUser(t, app, "alice", "Alice123!")
+
+	assert.Equal(t, conf.ApiUri(), SessionContentUri(alice.Sess))
+	assert.Equal(t, conf.ApiUri(), conf.ClientSession(alice.Sess).VideoUri)
+
+	for name, path := range previewSessionUrls(alice.Preview) {
+		assertPreviewRefused(t, previewRequest(app, path, ""), name)
+		assertPreviewAdmitted(t, previewRequest(app, path, "", alice.Cookie), name)
+		assertPreviewAdmitted(t, previewRequest(app, path, alice.AuthToken), name)
+	}
+
+	for _, w := range []*httptest.ResponseRecorder{
+		previewRequest(app, previewSessionUrls(alice.Preview)["Thumb"], "", alice.Cookie),
+		previewRequest(app, previewSessionUrls(alice.Preview)["Thumb"], alice.AuthToken),
+	} {
+		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Contains(t, w.Header().Get(header.CacheControl), "private")
+	}
+
+	// API responses replace a missing cookie, and sign-out clears it.
+	refreshed := previewRequest(app, "/api/v1/session", alice.AuthToken)
+	require.Equal(t, http.StatusOK, refreshed.Code)
+	assert.Len(t, responseSessionCookies(refreshed), 1)
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = sessionCookieRequest("/api/v1/session", alice.AuthToken)
+	ClearSessionCookie(c, alice.Sess.ID)
+	cleared := responseSessionCookies(w)
+	require.Len(t, cleared, 1)
+	assert.Negative(t, cleared[0].MaxAge)
+}
+
 func TestInvalidPreviewToken_SessionRequiredClients(t *testing.T) {
 	conf := withPreviewSessionRequired(t)
 	app := newPreviewSessionApp(t)
@@ -312,6 +380,12 @@ func TestInvalidPreviewToken_SessionRequiredClients(t *testing.T) {
 		require.Equal(t, alice.Preview, SessionPreviewToken(sess))
 
 		assertPreviewRefused(t, previewRequest(app, thumbPath, sess.AuthToken()))
+	})
+	t.Run("AccountRoleDenied", func(t *testing.T) {
+		assertPreviewAdmitted(t, previewRequest(app, thumbPath, "", alice.Cookie))
+		setPreviewRules(t, acl.Roles{acl.RoleClient: acl.GrantFullAccess})
+		assertPreviewRefused(t, previewRequest(app, thumbPath, "", alice.Cookie))
+		assertPreviewRefused(t, previewRequest(app, thumbPath, alice.AuthToken))
 	})
 	t.Run("AppPasswordsDisabled", func(t *testing.T) {
 		appSess, err := entity.AddClientSession("preview-session-disabled", conf.SessionMaxAge(), "*", authn.GrantPassword, entity.FindUserByName("alice"))
@@ -479,6 +553,55 @@ func TestPreviewSessionAdmitted(t *testing.T) {
 	assert.False(t, previewSessionAdmitted(c, alice, alice.PreviewToken+"x", previewThumbResources))
 	assert.False(t, previewSessionAdmitted(c, nil, alice.PreviewToken, previewThumbResources))
 	assert.False(t, previewSessionAdmitted(c, &entity.Session{}, "", previewThumbResources))
+
+	t.Run("RoleDenied", func(t *testing.T) {
+		require.False(t, alice.IsClient())
+		setPreviewRules(t, acl.Roles{acl.RoleClient: acl.GrantFullAccess})
+		assert.False(t, previewSessionAdmitted(c, alice, alice.PreviewToken, previewThumbResources))
+	})
+	t.Run("RoleGranted", func(t *testing.T) {
+		setPreviewRules(t, acl.Roles{alice.GetUserRole(): acl.Grant{acl.ActionView: true}})
+		assert.True(t, previewSessionAdmitted(c, alice, alice.PreviewToken, previewThumbResources))
+	})
+}
+
+func TestPreviewDenied(t *testing.T) {
+	withPreviewSessionRequired(t)
+
+	c := previewUnitContext("")
+
+	t.Run("Success", func(t *testing.T) {
+		assert.False(t, previewDenied(c, previewFixtureSession(t, "alice"), previewThumbResources))
+	})
+	t.Run("NotAdmitted", func(t *testing.T) {
+		client, sess, _ := newPreviewClientSession(t, "*")
+		require.False(t, previewDenied(c, sess, previewThumbResources))
+		client.AuthEnabled = false
+		require.NoError(t, client.SaveChanges("AuthEnabled"))
+		require.True(t, sess.ScopePermitsAny(previewThumbResources, acl.ActionView))
+		require.True(t, sess.GrantsForAny(previewThumbResources, acl.ActionView))
+		assert.True(t, previewDenied(c, sess, previewThumbResources))
+	})
+	t.Run("OutOfScope", func(t *testing.T) {
+		client, sess, _ := newPreviewClientSession(t, "webdav")
+		require.False(t, client.Disabled())
+		require.True(t, sess.GrantsForAny(previewThumbResources, acl.ActionView))
+		assert.True(t, previewDenied(c, sess, previewThumbResources))
+	})
+	t.Run("RoleDenied", func(t *testing.T) {
+		sess := previewFixtureSession(t, "alice")
+		setPreviewRules(t, acl.Roles{acl.RoleClient: acl.GrantFullAccess})
+		assert.True(t, previewDenied(c, sess, previewThumbResources))
+	})
+	t.Run("ClientAccountRoleDenied", func(t *testing.T) {
+		sess, err := entity.AddClientSession("preview-denied-app", get.Config().SessionMaxAge(), "*", authn.GrantPassword, entity.FindUserByName("alice"))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = sess.Delete() })
+		require.True(t, sess.IsClient())
+		require.False(t, previewDenied(c, sess, previewThumbResources))
+		setPreviewRules(t, acl.Roles{sess.GetClientRole(): acl.GrantFullAccess})
+		assert.True(t, previewDenied(c, sess, previewThumbResources))
+	})
 }
 
 func TestPreviewTokenEqual(t *testing.T) {
